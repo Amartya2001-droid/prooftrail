@@ -813,7 +813,8 @@ async function loadVersions(reset) {
           bytes[i] = binary.charCodeAt(i);
         }
         const blob = new Blob([bytes], {
-          type: version.content_type || "application/octet-stream",
+          // Never interpret contributor-selected MIME as executable content.
+          type: "application/octet-stream",
         });
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
