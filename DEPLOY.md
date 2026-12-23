@@ -151,3 +151,11 @@ state table, with explicit grants limited to the server role. Test actual HTTPS,
 secure session behavior, backups and request throttling through the selected
 reverse proxy; the proxy sees client IPs while the app currently groups proxied
 requests by its immediate peer, so client-aware throttling needs deployment work.
+
+The current GitHub workflow only runs tests and a disposable localhost server
+with JSON fixtures; main pushes and PRs do not deploy hosted infrastructure.
+Actual hosted Supabase state-table RLS and grants, TLS, credential rotation,
+single-instance restrictions, backups, storage quotas and malware scanning
+remain unverified until the owner selects a production environment. Browser
+downloads are binary-only, and pending downloads are invalidated if a browser
+switches project or signed-in identity.

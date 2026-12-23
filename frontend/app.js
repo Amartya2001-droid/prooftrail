@@ -787,14 +787,15 @@ async function loadVersions(reset) {
     approve.type = "button";
     approve.textContent = "Approve";
     approve.addEventListener("click", async () => {
+      if (!versionsRequestIsCurrent(request)) return;
       try {
-        await api("/api/projects/" + currentProjectId + "/approvals", {
+        await api("/api/projects/" + request.projectId + "/approvals", {
           method: "POST",
           body: { content_id: version.content_id },
         });
-        setStatus("Version approved.");
+        if (versionsRequestIsCurrent(request)) setStatus("Version approved.");
       } catch (error) {
-        showError(error);
+        if (versionsRequestIsCurrent(request)) showError(error);
       }
     });
     item.appendChild(approve);
@@ -804,9 +805,13 @@ async function loadVersions(reset) {
     download.type = "button";
     download.textContent = "Download";
     download.addEventListener("click", async () => {
+      if (!versionsRequestIsCurrent(request)) return;
       try {
-        const data = await api("/api/projects/" + currentProjectId
-          + "/versions/content?content_id=" + version.content_id);
+        const data = await api("/api/projects/" + request.projectId
+          + "/versions/content?content_id=" + encodeURIComponent(version.content_id));
+        // Account/project changes invalidate a pending download. Do not create
+        // a file from a response belonging to a previous signed-in identity.
+        if (!versionsRequestIsCurrent(request)) return;
         const binary = atob(data.content_base64);
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) {
@@ -824,7 +829,7 @@ async function loadVersions(reset) {
         URL.revokeObjectURL(url);
         setStatus("Version downloaded.");
       } catch (error) {
-        showError(error);
+        if (versionsRequestIsCurrent(request)) showError(error);
       }
     });
     item.appendChild(download);
