@@ -5,26 +5,28 @@ const vm = require('node:vm');
 
 function ui() {
   class Element {
-    constructor() { this.children=[]; this.hidden=false; this.disabled=false; this.dataset={}; this.value=''; this.own=''; }
+    constructor() { this.children=[]; this.hidden=false; this.disabled=false; this.dataset={}; this.value=''; this.own=''; this.listeners={}; }
     set textContent(value) { this.own=String(value); this.children=[]; }
     get textContent() { return this.own+this.children.map(child=>child.textContent).join(''); }
     set innerHTML(value) { assert.equal(value,''); this.textContent=''; }
     appendChild(child) { this.children.push(child); return child; }
-    addEventListener() {}
+    addEventListener(type, fn) { this.listeners[type]=fn; }
+    click() { if (this.listeners.click) return this.listeners.click(); downloads.push({href:this.href,filename:this.download}); }
     setAttribute() {}
   }
-  const nodes=new Map(), storage=new Map([['pt-token','first-session']]), calls=[];
+  const nodes=new Map(), storage=new Map([['pt-token','first-session']]), calls=[], downloads=[], blobs=[];
   const node=id=> { if(!nodes.has(id)) nodes.set(id,new Element()); return nodes.get(id); };
   const context=vm.createContext({
     document:{getElementById:node,createElement:()=>new Element(),addEventListener(){}},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
-    setInterval:()=>1,clearInterval(){},URLSearchParams,
+    setInterval:()=>1,clearInterval(){},URLSearchParams, Blob, atob,
+    URL:{createObjectURL:blob=>{blobs.push(blob);return 'blob:synthetic';},revokeObjectURL(){}},
     fakeApi:path=>new Promise((resolve,reject)=>calls.push({path,resolve,reject})),
   });
   const run=code=>vm.runInContext(code,context);
   run(fs.readFileSync('frontend/app.js','utf8'));
   run("api = fakeApi; currentProjectId = 'A';");
-  return {node,storage,calls,run,labels:()=>node('version-list').children.map(row=>row.textContent.split(' — ')[0])};
+  return {node,storage,calls,run,downloads,blobs,labels:()=>node('version-list').children.map(row=>row.textContent.split(' — ')[0])};
 }
 function page(prefix,count,total=count,start=0) {
   return {versions:Array.from({length:count},(_,i)=>({label:prefix+(start+i),content_id:'sha256:'+prefix+(start+i),timestamp:'2026-11-26T12:00:00Z',size:12})),total};
@@ -33,6 +35,36 @@ async function seed(h,payload=page('A',50,52)) {
   const loading=h.run('loadVersions()'); h.calls.at(-1).resolve(payload); await loading;
 }
 const cases={
+  async stale_download() {
+    const h=ui();
+    const payload=page('A',1);
+    payload.versions[0].filename='synthetic.html';
+    payload.versions[0].content_type='text/html';
+    await seed(h,payload);
+    const download=h.node('version-list').children[0].children[1];
+    const pending=download.click();
+    assert(h.calls.at(-1).path.includes('/projects/A/versions/content'));
+    h.storage.set('pt-token','other-session');
+    h.calls.at(-1).resolve({content_base64:'c3ludGhldGlj'});
+    await pending;
+    assert.equal(h.downloads.length,0,'obsolete account response cannot create a download');
+    assert.equal(h.blobs.length,0);
+    await download.click();
+    assert.equal(h.calls.length,2,'obsolete UI cannot issue another request');
+  },
+  async binary_download() {
+    const h=ui();
+    const payload=page('A',1);
+    payload.versions[0].filename='synthetic.html';
+    payload.versions[0].content_type='text/html';
+    await seed(h,payload);
+    const pending=h.node('version-list').children[0].children[1].click();
+    h.calls.at(-1).resolve({content_base64:'c3ludGhldGlj'});
+    await pending;
+    assert.equal(h.downloads.length,1);
+    assert.equal(h.blobs[0].type,'application/octet-stream');
+    assert.equal(await h.blobs[0].text(),'synthetic');
+  },
   async newer_reset_wins() {
     const h=ui(), older=h.run('loadVersions()'), newer=h.run('loadVersions()');
     h.calls[1].resolve(page('new',2)); await newer;

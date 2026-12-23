@@ -39,3 +39,9 @@ class TestVersionsRequests(unittest.TestCase):
 
     def test_missing_selection_or_session_clears_rows(self):
         self.check_scenario("missing_selection")
+
+    def test_stale_download_after_account_change(self):
+        self.check_scenario("stale_download")
+
+    def test_download_forces_binary_mime(self):
+        self.check_scenario("binary_download")
