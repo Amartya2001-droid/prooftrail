@@ -42,6 +42,25 @@ class TestFrontendServe(unittest.TestCase):
         self.assertIn("text/html", content_type)
         self.assertIn(b"<title>ProofTrail</title>", body)
 
+    def test_browser_security_policy(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+        try:
+            conn.request("GET", "/")
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 200)
+            csp = resp.getheader("Content-Security-Policy")
+            for directive in ("default-src 'none'", "script-src 'self'",
+                              "connect-src 'self'", "frame-ancestors 'none'",
+                              "object-src 'none'", "base-uri 'none'"):
+                self.assertIn(directive, csp)
+            self.assertNotIn("unsafe-inline", csp)
+            self.assertNotIn("unsafe-eval", csp)
+            self.assertEqual(resp.getheader("X-Content-Type-Options"), "nosniff")
+            self.assertIn("camera=()", resp.getheader("Permissions-Policy"))
+            resp.read()
+        finally:
+            conn.close()
+
     def test_static_assets_served(self):
         status, content_type, body = self.get("/static/app.js")
         self.assertEqual(status, 200)
