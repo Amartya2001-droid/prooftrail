@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS public.prooftrail_state (
     state jsonb
 );
 ALTER TABLE public.prooftrail_state ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.prooftrail_state FROM anon, authenticated;
 ```
 
 Keep the table inaccessible to anonymous/client roles; use only the server-side
@@ -136,3 +137,17 @@ guide again: the same sample and two completed runs should remain, without new
 copies. This writes synthetic data; it does not contact an AI service. The new
 `POST /api/demo/projects` route uses the same authenticated server and persistence
 backend, with no new service or environment variable.
+
+## Security launch gates
+
+The bundled UI sends a same-origin-only Content Security Policy; uploaded
+documents are untrusted binary downloads, never rendered as HTML or executable
+content. Contributor-supplied MIME is descriptive metadata only. Preserve their
+original bytes for provenance rather than rewriting the evidence. Before accepting
+real uploads, provision a quarantine/scanning and bounded per-project/user storage
+policy, and warn reviewers to open untrusted documents in a safe environment.
+Verify Supabase anonymous and authenticated client roles cannot read or write the
+state table, with explicit grants limited to the server role. Test actual HTTPS,
+secure session behavior, backups and request throttling through the selected
+reverse proxy; the proxy sees client IPs while the app currently groups proxied
+requests by its immediate peer, so client-aware throttling needs deployment work.
