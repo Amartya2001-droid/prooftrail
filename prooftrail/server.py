@@ -1325,6 +1325,13 @@ def make_handler(app: ProofTrailApp):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy",
+                             "default-src 'none'; script-src 'self'; "
+                             "style-src 'self'; connect-src 'self'; "
+                             "img-src 'self'; base-uri 'none'; "
+                             "form-action 'self'; frame-ancestors 'none'; "
+                             "object-src 'none'; worker-src 'none'")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
             self.end_headers()
             self.wfile.write(body)
 
